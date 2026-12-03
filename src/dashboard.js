@@ -19,13 +19,15 @@ get('gene').replaceChildren(...selectOptions(genes));
 for (const [index, name] of names.entries()) {
   const panel = document.createElement('section');
   panel.className = 'panel cohort ' + name.toLowerCase();
-  panel.innerHTML = `<h2>Cohort ${name}</h2><div class="filters">
+  panel.innerHTML = `<h2>Cohort ${name}</h2>
+    <h3 class="cohort-filter-label" id="filter-title${name}">Cohort ${name} filters</h3>
+    <div class="filters" role="group" aria-labelledby="filter-title${name}">
     <label>Stage<select id="stage${name}"></select></label>
     <label>Sex<select id="sex${name}"></select></label>
     <label>Age at diagnosis<select id="age${name}"></select></label>
     </div><p id="coverage${name}"></p>
     <h3 id="gene-title${name}"></h3><div id="boxes${name}"></div>
-    <h3>Mutation percentage</h3><p><small>Percent of mutation-profiled patients</small></p>
+    <h3>Mutation percentage</h3><p><small>Select a gene bar to update both RNA expression charts. Counts are out of mutation-profiled patients.</small></p>
     <div id="ranking${name}"></div>`;
   get('cohorts').append(panel);
   for (const field of Object.keys(data.filters)) {
@@ -68,8 +70,8 @@ function boxes(record, maximum, color) {
       ${line(x-14,y(median),x+14,y(median),`stroke="${color}" stroke-width="2"`)}
       </g>`;
   });
-  return `<p><small>log₂(RSEM + 1) · whiskers show the full range</small></p>
-    <svg viewBox="0 0 395 165" role="img" aria-label="Expression box plot by selected grouping">${marks}</svg>`;
+  return `<p><small>RNA expression scale: log₂(RSEM + 1) · whiskers show the full range</small></p>
+    <svg viewBox="0 0 395 165" role="img" aria-label="RNA expression box plot by selected grouping">${marks}</svg>`;
 }
 
 function pairedBars(groups, cohorts, count, denominator) {
@@ -204,7 +206,7 @@ function render() {
   cohorts.forEach((cohort,index) => {
     const name = names[index];
     get('coverage'+name).textContent = `${cohort.primary} patients · ${cohort.mutation} mutation-profiled · ${cohort.expression} RNA-profiled`;
-    get('gene-title'+name).textContent = gene + ' expression';
+    get('gene-title'+name).textContent = gene + ' RNA expression';
     get('boxes'+name).innerHTML = boxes(cohort.genes[gene][group],max,colors[index]);
     const ranking = get('ranking'+name);
     ranking.replaceChildren(...genes.map(symbol => {
@@ -215,7 +217,8 @@ function render() {
       button.setAttribute('aria-pressed',symbol === gene);
       button.title = `${count} of ${cohort.mutation} profiled patients`;
       button.innerHTML = `<span>${symbol}</span><span class="track"><span class="fill" style="width:${rate}%"></span></span>
-        <span class="value">${cohort.mutation ? rate.toFixed(1)+'%' : '—'}</span>`;
+        <span class="value">${cohort.mutation ? rate.toFixed(1)+'%' : '—'}
+          <small>${count} of ${cohort.mutation}</small></span>`;
       button.onclick = () => {
         get('gene').value = symbol;
         render();
@@ -361,7 +364,9 @@ function renderMatrix() {
   get('matrix-summary').textContent = `Showing ${columns.length} of ${profiled.length} mutation-profiled patients in ${scopeLabel(scope)}`
     + (missing ? `. ${missing} patient${missing === 1 ? ' has' : 's have'} no mutation profile and ${missing === 1 ? 'is' : 'are'} not shown.` : '.');
 
-  const width = 1180, left = 112, right = 52, top = 4;
+  const left = 112, right = 52, top = 4;
+  const enlarged = get('matrix-enlarge').checked;
+  const width = enlarged ? Math.max(1180, left + right + columns.length * 12) : 1180;
   const colW = Math.min(16, (width - left - right) / Math.max(columns.length, 1));
   const gap = colW >= 4 ? Math.min(1, colW * .15) : 0;
   const trackH = 11, geneH = 20, rowGap = 3, sectionGap = 12;
@@ -397,14 +402,14 @@ function renderMatrix() {
   svg += `<rect id="matrix-highlight" x="0" y="${top - 2}" width="${colW}" height="${height - top + 2}" fill="none" stroke="#876721" stroke-width="1.5" visibility="hidden"/>`;
   svg += `<rect class="matrix-hit" x="${left}" y="${top}" width="${Math.max(0, plotRight - left)}" height="${height - top}" fill="transparent"/>`;
   get('matrix').innerHTML = columns.length
-    ? `<svg viewBox="0 0 ${width} ${height + 4}" role="img" aria-label="Mutation matrix of ${columns.length} patients by ${rowGenes.length} genes. The patient table tab lists the same data." shape-rendering="crispEdges">${svg}</svg>`
+    ? `<svg viewBox="0 0 ${width} ${height + 4}" ${enlarged ? `style="min-width:${width}px"` : ''} role="img" aria-label="Mutation matrix of ${columns.length} patients by ${rowGenes.length} genes. The patient table tab lists the same data." shape-rendering="crispEdges">${svg}</svg>`
     : '<p>No patients match these settings.</p>';
   get('matrix-tip').hidden = true;
 
   get('matrix-legend').innerHTML = [
-    ['Mutation', mutationColors, v => v],
+    ['Mutation type', mutationColors, v => v],
     ...tracks.map(([label, , palette, format]) => [label, palette, format ?? (v => v)]),
-  ].map(([label, palette, format]) => `<div><strong>${label}</strong>${Object.entries(palette).map(([key, color]) =>
+  ].map(([label, palette, format], index) => `<div${index === 0 ? ' class="mutation-key"' : ''}><strong>${label}</strong>${Object.entries(palette).map(([key, color]) =>
     `<span><span class="swatch" style="background:${color}"></span>${format(key)}</span>`).join('')}</div>`).join('');
 }
 
@@ -468,7 +473,7 @@ get('matrix').addEventListener('keydown', event => {
   setSharedGene(label.dataset.gene);
   get('matrix').querySelector(`.gene-label[data-gene="${label.dataset.gene}"]`)?.focus();
 });
-for (const id of ['matrix-scope', 'matrix-sort', 'matrix-hide']) get(id).onchange = renderMatrix;
+for (const id of ['matrix-scope', 'matrix-sort', 'matrix-hide', 'matrix-enlarge']) get(id).onchange = renderMatrix;
 
 // ---------- Patient table ----------
 const tableSort = {key: 'id', dir: 1};
