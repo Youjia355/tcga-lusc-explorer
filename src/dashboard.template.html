@@ -16,13 +16,24 @@ input[type=search]{font:inherit;border:1px solid #82988e;border-radius:6px;paddi
 .matrix-wrap{position:relative;overflow-x:auto}.matrix-wrap svg{min-width:640px}.gene-label{cursor:pointer}.gene-label:hover text,.gene-label:focus text{text-decoration:underline}.gene-label:focus{outline:none}.gene-label:focus-visible rect{stroke:#876721;stroke-width:2}.matrix-hit{cursor:pointer}
 .tip{position:absolute;z-index:2;pointer-events:none;background:#192d29;color:#fff;border-radius:8px;padding:8px 10px;font-size:.8rem;line-height:1.4;max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.18)}.tip strong{color:#fff}.tip small{color:#c9dcd5}.tip ul{margin:4px 0 0;padding-left:16px}
 .patient-scroll{max-height:70vh}.patients{width:100%;border-collapse:collapse;font-size:.85rem;min-width:980px}.patients th{position:sticky;top:0;background:#fff;z-index:1;text-align:left;border-bottom:2px solid var(--border);padding:0}.patients th button{width:100%;border:0;border-radius:0;text-align:left;font-weight:700;padding:8px 6px;background:none}.patients th[aria-sort] button::after{content:" ▲";font-size:.7em}.patients th[aria-sort=descending] button::after{content:" ▼"}.patients td{padding:6px;border-bottom:1px solid #e4ebe8;vertical-align:top}.patients td.num{text-align:right;font-variant-numeric:tabular-nums}.patients th.num button{text-align:right}.patients tbody tr:hover{background:#f5f9f7}.patients tr.focus{background:#fff4d6}.chip{display:inline-block;margin:1px 4px 1px 0;padding:0 6px;border-radius:4px;border-left:4px solid var(--c);background:#eef3f1;font-size:.78rem;white-space:nowrap}
+  .comparison-controls{margin-bottom:16px}
+  .comparison-controls .toolbar{padding:0;border:0;margin:0}
+  .comparison-guide{margin:0 0 16px}
+  .comparison-guide summary:focus-visible{outline:3px solid #876721;outline-offset:2px}
+  .cohort-filter-label{margin-bottom:5px}
+  .gene{grid-template-columns:62px minmax(0,1fr) auto}
+  .gene:hover,.gene:focus-visible{background:#f0f6f3;border-color:#628f82}
+  .value small{display:block;font-variant-numeric:tabular-nums}
+  .matrix-legend{row-gap:12px}
+  .matrix-key{font-size:.85rem;margin:4px 0 10px}
+  .matrix-legend > .mutation-key{flex-basis:100%}
 </style>
 </head>
 <body>
 <main>
 <header>
 <div class="intro"><div><div class="eyebrow">PanCancer Atlas</div><h1>TCGA-LUSC Explorer</h1>
-<p>Compare two groups of patients with lung squamous cell carcinoma.</p></div>
+<p>Compare two groups of patients with lung squamous cell carcinoma. Both groups come from the same dataset and can overlap.</p></div>
 <div class="total"><strong id="case-total"></strong><small>Patients with a primary tumor sample</small></div></div>
 <details><summary>About lung squamous cell carcinoma</summary>
 <p>Lung squamous cell carcinoma is a type of non-small cell lung cancer that starts in the flat cells lining the inside of the lungs. <a href="https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq">National Cancer Institute</a>.</p>
@@ -33,12 +44,20 @@ input[type=search]{font:inherit;border:1px solid #82988e;border-radius:6px;paddi
 <button type="button" role="tab" id="tab-patients" aria-controls="view-patients" aria-selected="false" tabindex="-1">Patient table</button>
 </nav>
 <div id="view-overview" role="tabpanel" aria-labelledby="tab-overview">
+<section class="panel comparison-controls" aria-labelledby="shared-controls-title">
+<h2 id="shared-controls-title">Applies to both cohorts</h2>
 <div class="toolbar">
 <label>Shared gene<select id="gene"></select></label>
-<label>Group expression by<select id="group"><option value="stage_boxes">Pathologic stage</option><option value="status_boxes">Mutation status</option></select></label>
+<label>Group RNA expression by<select id="group"><option value="stage_boxes">Pathologic stage</option><option value="status_boxes">Mutation status</option></select></label>
 <button id="reset" type="button">Reset filters</button>
 <p id="selection" aria-live="polite"></p>
 </div>
+</section>
+<details class="panel comparison-guide">
+<summary>How to compare cohorts</summary>
+<p>Set stage, sex, and age at diagnosis separately for Cohort A and Cohort B.</p>
+<p>Choose a shared gene or select a mutation bar to update both RNA expression charts. Use the Mutation matrix tab to see which mutations appear together in individual patients.</p>
+</details>
 <div class="overview" aria-label="Cohort demographic overview">
 <section class="panel"><h2>Age at diagnosis</h2><div id="age-overview" class="distribution"></div></section>
 <section class="panel"><h2>Recorded ethnicity</h2><div id="ethnicity-overview" class="distribution"></div></section>
@@ -53,8 +72,8 @@ input[type=search]{font:inherit;border:1px solid #82988e;border-radius:6px;paddi
 </div>
 <aside class="aside">
 <section class="panel"><h2>Clinical stage distribution</h2>
-<div class="stage-tools"><label>Filter by clicking a stage<select id="stage-target"><option>A</option><option>B</option></select></label><button id="clear-stage" type="button">All stages</button></div>
-<p><small>Stage counts below use the selected cohort’s age and sex filters, before applying its stage filter.</small></p><div id="stage-jump"></div>
+<div class="stage-tools"><label>Apply stage to<select id="stage-target"><option value="A">Cohort A</option><option value="B">Cohort B</option></select></label><button id="clear-stage" type="button">All stages</button></div>
+<p><small>Choose a cohort, then select a stage below to filter it. The stage counts use that cohort’s current age and sex filters.</small></p><div id="stage-jump"></div>
 <details><summary>Compare stages within the active cohorts</summary><div id="stages"></div></details></section>
 <section class="panel"><h2>Experimental data coverage</h2><div id="availability"></div>
 <details><summary>Show assay counts and percentages</summary><div id="assays" class="scroll-table"></div></details></section>
@@ -73,11 +92,13 @@ input[type=search]{font:inherit;border:1px solid #82988e;border-radius:6px;paddi
 <label class="check"><input type="checkbox" id="matrix-hide"> Hide patients with no mutations in these genes</label>
 </div>
 <section class="panel">
-<h2>Mutation matrix</h2>
-<p id="matrix-summary"></p>
+<h2>Which mutations occur together in the same patients?</h2>
+<p>Each column is one patient with mutation data, and each gene has its own row. To see whether TP53 and CDKN2A mutations occur together, look for colored cells in both gene rows of the same column. Select a column to view that patient’s details.</p>
 <div id="matrix-legend" class="matrix-legend"></div>
+<p id="matrix-summary"></p>
+<label class="check matrix-key"><input type="checkbox" id="matrix-enlarge"> Larger cells (scroll horizontally)</label>
 <div class="matrix-wrap" id="matrix-wrap"><div id="matrix"></div><div id="matrix-tip" class="tip" hidden></div></div>
-<p><small>Each column is one mutation-profiled patient; rows are genes ordered by mutation frequency in the shown group. When a patient has several mutations in one gene, the cell shows the most severe type (truncating, then splice, missense, in-frame). Click a gene name to make it the shared gene. Click a patient's column to open them in the patient table.</small></p>
+<p><small>Gene rows are ordered by mutation frequency. A light gray gene cell means no mutation was recorded for that patient and gene. If several mutation types were recorded, the cell shows the highest-priority type. Select a gene name to make it the shared gene.</small></p>
 </section>
 </div>
 <div id="view-patients" role="tabpanel" aria-labelledby="tab-patients" hidden>
