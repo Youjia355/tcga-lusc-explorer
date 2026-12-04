@@ -1,0 +1,5 @@
+AI Use Statement - TCGA-LUSC Explorer Prototype
+
+We used ChatGPT to help translate usability feedback into proposed design changes and OpenAI Codex to implement, test, and deploy the approved changes. Codex helped clarify cohort filters and RNA expression labels, add patient counts and click instructions to mutation bars, and improve the mutation matrix with a worked example and larger cells. We tested these interactions in Chromium and verified that GitHub Pages served the tested build.
+
+This prototype work used no repository-level coding-agent instruction files, such as AGENTS.md or CLAUDE.md.
